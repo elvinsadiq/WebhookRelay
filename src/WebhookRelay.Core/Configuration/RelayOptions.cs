@@ -22,4 +22,6 @@ public sealed class RelayOptions
 
     [Range(1, 120)]
     public int DeliveryTimeoutSeconds { get; init; } = 10;
+
+    public bool EnableApiDocs { get; init; } = true;
 }

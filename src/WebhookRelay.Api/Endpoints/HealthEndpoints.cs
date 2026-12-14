@@ -10,7 +10,9 @@ public sealed class HealthEndpoints : IEndpointGroup
     {
         app.MapGet("/healthz", GetHealth)
             .WithName("GetHealth")
-            .WithTags("Health");
+            .WithTags("Health")
+            .WithSummary("Check service liveness")
+            .WithDescription("Returns service health status and current UTC server timestamp.");
     }
 
     private static Ok<HealthStatusResponse> GetHealth(

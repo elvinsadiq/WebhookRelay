@@ -1,4 +1,5 @@
 using WebhookRelay.Api.Endpoints;
+using WebhookRelay.Api.OpenApi;
 using WebhookRelay.Core.Configuration;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -15,10 +16,12 @@ builder.Services
     .ValidateDataAnnotations()
     .ValidateOnStart();
 
+builder.Services.AddRelayOpenApi();
 builder.Services.AddEndpointGroup<HealthEndpoints>();
 
 var app = builder.Build();
 
+app.MapRelayOpenApi();
 app.MapEndpointGroups();
 
 app.Run();
