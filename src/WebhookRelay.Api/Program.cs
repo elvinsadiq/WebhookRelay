@@ -1,6 +1,7 @@
 using WebhookRelay.Api.Endpoints;
 using WebhookRelay.Api.OpenApi;
 using WebhookRelay.Core.Configuration;
+using WebhookRelay.Core.Subscriptions;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -16,8 +17,10 @@ builder.Services
     .ValidateDataAnnotations()
     .ValidateOnStart();
 
+builder.Services.AddSingleton<ISubscriptionStore, InMemorySubscriptionStore>();
 builder.Services.AddRelayOpenApi();
 builder.Services.AddEndpointGroup<HealthEndpoints>();
+builder.Services.AddEndpointGroup<SubscriptionEndpoints>();
 
 var app = builder.Build();
 
