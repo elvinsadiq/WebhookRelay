@@ -11,6 +11,7 @@ public static class OpenApiExtensions
         services.AddOpenApi("v1", options =>
         {
             options.AddDocumentTransformer<V1DocumentInfoTransformer>();
+            options.AddOperationTransformer<ProblemDetailsOperationTransformer>();
         });
 
         return services;

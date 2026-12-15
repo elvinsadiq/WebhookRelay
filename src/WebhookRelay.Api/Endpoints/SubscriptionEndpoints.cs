@@ -1,14 +1,11 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using WebhookRelay.Api.Filters;
 using WebhookRelay.Core.Subscriptions;
 
 namespace WebhookRelay.Api.Endpoints;
 
 public sealed class SubscriptionEndpoints : IEndpointGroup
 {
-    private const int MaxEventTypes = 32;
-    private const int MinSecretLength = 16;
-    private const int MaxSecretLength = 128;
-
     public void Map(IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/v1/subscriptions")
@@ -16,7 +13,8 @@ public sealed class SubscriptionEndpoints : IEndpointGroup
 
         group.MapPost("", CreateSubscription)
             .WithName("CreateSubscription")
-            .WithSummary("Register a webhook subscription");
+            .WithSummary("Register a webhook subscription")
+            .WithRequestValidation<CreateSubscriptionRequest>();
 
         group.MapGet("", ListSubscriptions)
             .WithName("ListSubscriptions")
@@ -31,20 +29,16 @@ public sealed class SubscriptionEndpoints : IEndpointGroup
             .WithSummary("Delete a webhook subscription");
     }
 
-    private static Results<Created<SubscriptionCreatedResponse>, ValidationProblem> CreateSubscription(
+    private static Created<SubscriptionCreatedResponse> CreateSubscription(
         CreateSubscriptionRequest request,
         ISubscriptionStore store,
         TimeProvider timeProvider)
     {
-        var errors = ValidateCreateRequest(request, out var callbackUri, out var normalizedEvents);
-        if (errors.Count > 0 || callbackUri is null)
-        {
-            return TypedResults.ValidationProblem(errors);
-        }
+        var callbackUri = new Uri(request.CallbackUrl.Trim(), UriKind.Absolute);
 
         var subscription = WebhookSubscription.Create(
             callbackUri,
-            normalizedEvents,
+            request.EventTypes,
             timeProvider.GetUtcNow(),
             request.SigningSecret);
 
@@ -86,61 +80,6 @@ public sealed class SubscriptionEndpoints : IEndpointGroup
         store.Remove(id)
             ? TypedResults.NoContent()
             : TypedResults.NotFound();
-
-    private static Dictionary<string, string[]> ValidateCreateRequest(
-        CreateSubscriptionRequest request,
-        out Uri? callbackUri,
-        out List<string> normalizedEvents)
-    {
-        var errors = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
-        callbackUri = null;
-        normalizedEvents = [];
-
-        if (string.IsNullOrWhiteSpace(request.CallbackUrl) ||
-            !Uri.TryCreate(request.CallbackUrl.Trim(), UriKind.Absolute, out var parsedUri) ||
-            (parsedUri.Scheme != Uri.UriSchemeHttp && parsedUri.Scheme != Uri.UriSchemeHttps))
-        {
-            errors["callbackUrl"] = ["CallbackUrl must be an absolute HTTP or HTTPS URL."];
-        }
-        else
-        {
-            callbackUri = parsedUri;
-        }
-
-        if (request.EventTypes is null || request.EventTypes.Count == 0)
-        {
-            errors["eventTypes"] = ["At least one event type is required."];
-        }
-        else if (request.EventTypes.Count > MaxEventTypes)
-        {
-            errors["eventTypes"] = [$"At most {MaxEventTypes} event types are allowed."];
-        }
-        else
-        {
-            normalizedEvents = request.EventTypes
-                .Where(e => !string.IsNullOrWhiteSpace(e))
-                .Select(e => e.Trim())
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToList();
-
-            if (normalizedEvents.Count == 0)
-            {
-                errors["eventTypes"] = ["At least one non-empty event type is required."];
-            }
-        }
-
-        if (!string.IsNullOrEmpty(request.SigningSecret))
-        {
-            var trimmedLength = request.SigningSecret.Trim().Length;
-            if (trimmedLength < MinSecretLength || trimmedLength > MaxSecretLength)
-            {
-                errors["signingSecret"] =
-                    [$"SigningSecret must be between {MinSecretLength} and {MaxSecretLength} characters."];
-            }
-        }
-
-        return errors;
-    }
 
     private static SubscriptionResponse ToReadResponse(WebhookSubscription subscription) =>
         new(
