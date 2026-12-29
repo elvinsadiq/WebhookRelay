@@ -23,5 +23,11 @@ public sealed class RelayOptions
     [Range(1, 120)]
     public int DeliveryTimeoutSeconds { get; init; } = 10;
 
+    [Range(10, 60000)]
+    public int BaseRetryDelayMs { get; init; } = 250;
+
+    [Range(100, 300000)]
+    public int MaxRetryDelayMs { get; init; } = 10000;
+
     public bool EnableApiDocs { get; init; } = true;
 }
