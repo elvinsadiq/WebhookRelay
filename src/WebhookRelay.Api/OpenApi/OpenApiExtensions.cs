@@ -12,6 +12,7 @@ public static class OpenApiExtensions
         {
             options.AddDocumentTransformer<V1DocumentInfoTransformer>();
             options.AddOperationTransformer<ProblemDetailsOperationTransformer>();
+            options.AddOperationTransformer<IdempotencyHeaderOperationTransformer>();
         });
 
         return services;

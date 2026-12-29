@@ -1,9 +1,12 @@
 using System.Diagnostics;
+using Microsoft.Extensions.Options;
 using WebhookRelay.Api.Endpoints;
 using WebhookRelay.Api.Middleware;
 using WebhookRelay.Api.OpenApi;
 using WebhookRelay.Api.Validation;
 using WebhookRelay.Core.Configuration;
+using WebhookRelay.Core.Deliveries;
+using WebhookRelay.Core.Idempotency;
 using WebhookRelay.Core.Subscriptions;
 using WebhookRelay.Core.Validation;
 
@@ -34,10 +37,16 @@ builder.Services.AddProblemDetails(options =>
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
 builder.Services.AddSingleton<ISubscriptionStore, InMemorySubscriptionStore>();
+builder.Services.AddSingleton<IDeliveryStore, InMemoryDeliveryStore>();
+builder.Services.AddSingleton<IDeliveryQueue>(sp =>
+    new BoundedDeliveryQueue(sp.GetRequiredService<IOptions<RelayOptions>>().Value.QueueCapacity));
+builder.Services.AddSingleton<IIdempotencyStore, InMemoryIdempotencyStore>();
 builder.Services.AddSingleton<IRequestValidator<CreateSubscriptionRequest>, CreateSubscriptionRequestValidator>();
+builder.Services.AddSingleton<IRequestValidator<IngestEventRequest>, IngestEventRequestValidator>();
 builder.Services.AddRelayOpenApi();
 builder.Services.AddEndpointGroup<HealthEndpoints>();
 builder.Services.AddEndpointGroup<SubscriptionEndpoints>();
+builder.Services.AddEndpointGroup<EventEndpoints>();
 
 var app = builder.Build();
 
